@@ -1,9 +1,14 @@
 import Editor, { DiffEditor, loader } from "@monaco-editor/react";
 import * as monaco from "monaco-editor";
 import EditorWorker from "monaco-editor/editor/editor.worker?worker";
+import JsonWorker from "monaco-editor/language/json/json.worker?worker";
 
 // Bundle Monaco instead of fetching it from a CDN: the UI runs on hosts without internet.
-self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
+// JSON has its own language worker (outline, folding, hover); every other language here
+// (Python, C++, YAML, shell, Markdown) is served by the generic editor worker.
+self.MonacoEnvironment = {
+  getWorker: (_id: string, label: string) => (label === "json" ? new JsonWorker() : new EditorWorker()),
+};
 loader.config({ monaco });
 
 const OPTIONS = {

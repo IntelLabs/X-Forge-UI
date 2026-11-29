@@ -3,6 +3,8 @@
 ![GitHub License](https://img.shields.io/github/license/IntelLabs/X-Forge-UI)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/IntelLabs/X-Forge-UI/badge)](https://scorecard.dev/viewer/?uri=github.com/IntelLabs/X-Forge-UI)
 
+In active development: interfaces change without notice, and it is not meant for production.
+
 A web page for [X-Forge](https://github.com/IntelLabs/X-Forge): pick a model, press **Start**, and watch X-Forge find the kernels the model spends its time in, optimize them and prove the speed-up in the model, on an Intel GPU or on the CPU.
 
 ![Optimizing a video model from a frame of an uploaded video, then judging the output before and after the patches (a mocked run)](docs/x-forge-ui.gif)

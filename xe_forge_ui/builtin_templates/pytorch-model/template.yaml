@@ -1,0 +1,12 @@
+name: pytorch-model
+description: >-
+  A KernelBench-style PyTorch module. Hand it to Xe-Forge as-is: an input that is not in
+  the target DSL is taken as the reference, and the session writes the kernel.
+dsl: any
+tags: [reference, blank]
+kernel_name: "{{ op_name }}"
+params:
+  - {name: op_name, type: str, default: custom_op, help: "Kernel name (letters, digits, _)"}
+  - {name: dtype, type: choice, default: bfloat16, choices: [bfloat16, float16, float32]}
+  - {name: N, type: int, default: 4096, help: "Rows of the example input"}
+  - {name: D, type: int, default: 4096, help: "Columns of the example input"}

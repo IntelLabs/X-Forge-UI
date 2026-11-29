@@ -1,0 +1,35 @@
+inputs:
+  X:
+    shape: [NUM_TOKENS, HIDDEN]
+    dtype: bfloat16
+
+inits:
+  - hidden_size: HIDDEN
+  - eps: "1e-6"
+
+ci:
+  - params: [X]
+    dtype: bfloat16
+    dims:
+      NUM_TOKENS: 83
+      HIDDEN: 768
+    flop: "4*NUM_TOKENS*HIDDEN"
+
+bench-gpu:
+  - params: [X]
+    dtype: bfloat16
+    dims:
+      NUM_TOKENS: 4096
+      HIDDEN: 4096
+    flop: "4*NUM_TOKENS*HIDDEN"
+
+# Not an arbitrary shape: 8199 and 1 are values the project's own test suite
+# parametrizes on specifically to exercise the scalar (non-vectorized) fallback
+# and the single-token case, per the kernel-locator's profile.
+bench-edge:
+  - params: [X]
+    dtype: bfloat16
+    dims:
+      NUM_TOKENS: 1
+      HIDDEN: 8199
+    flop: "4*NUM_TOKENS*HIDDEN"

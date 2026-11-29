@@ -1,0 +1,9 @@
+name: triton-gemm-gelu
+description: >-
+  triton-gemm with a GELU (erf) epilogue fused in. An example of extending a template:
+  only the two epilogue blocks are written here, everything else is inherited.
+dsl: triton
+tags: [gemm, fused, epilogue]
+extends: triton-gemm
+kernel_name: "gemm_gelu"
+params: []

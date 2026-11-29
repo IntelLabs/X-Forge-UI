@@ -1,0 +1,13 @@
+max_trials: 10
+dsl: "sycl"
+device: "xpu"
+# host: correctness and timing come from the project that generated this workspace,
+#       which owns the workload data and the calibrated timer, and which may return a
+#       gated verdict instead of a speedup.
+# builtin: Xe-Forge's executor using a supplied spec or reference input factories.
+measurement: "builtin"
+unitrace_enabled: true
+unitrace_bin: "/opt/example/unitrace/bin/unitrace"
+vtune_enabled: false
+vtune_bin: "vtune"
+compiler_flags: "-O2 -I/opt/example/sycl-tla/include -I/opt/example/sycl-tla/tools/util/include -I/opt/example/sycl-tla/examples/common"

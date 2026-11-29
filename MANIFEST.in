@@ -1,0 +1,10 @@
+include README.md CONTRIBUTING.md SECURITY.md
+include frontend/package.json frontend/package-lock.json
+include frontend/index.html frontend/tsconfig.json frontend/vite.config.ts
+recursive-include frontend/src *.ts *.tsx *.css
+recursive-include docs *.md *.png
+recursive-include scripts *.py
+recursive-include tests *.py *.yaml *.json *.log *.cpp
+prune .claude
+prune build
+prune dist

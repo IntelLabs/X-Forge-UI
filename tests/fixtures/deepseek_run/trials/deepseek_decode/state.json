@@ -1,0 +1,78 @@
+{
+  "kernel_name": "deepseek_decode",
+  "pytorch_file": "test_kernels/deepseek_decode.cpp",
+  "baseline_type": "pytorch",
+  "trials": {
+    "t0": {
+      "parent": null,
+      "file": "t0.cpp",
+      "strategy": "flash-decoding attention: split-K online softmax, one sub-group per (batch,head,KV-range) split with the 192-lane dot spread across 32 lanes for coalesced reads, plus a combine pass; removes the scores round-trip",
+      "validation": null,
+      "correctness": "pass",
+      "speedup": 1.15,
+      "baseline_us": 10020.93,
+      "triton_us": 8712.58,
+      "status": "completed"
+    },
+    "t1": {
+      "parent": "t0",
+      "file": "t1.cpp",
+      "strategy": "linear: one sub-group owns an output row and accumulates both batch rows in one pass over it, so each weight element is read once instead of once per batch row; vec<float,4> loads",
+      "validation": null,
+      "correctness": "pass",
+      "speedup": 1.15,
+      "baseline_us": 10020.93,
+      "triton_us": 8692.93,
+      "status": "completed"
+    },
+    "t2": {
+      "parent": "t1",
+      "file": "t2.cpp",
+      "strategy": "FD_NSPLIT 32->128 plus two KV positions per loop iteration in flash_partial",
+      "validation": null,
+      "correctness": "pass",
+      "speedup": 1.15,
+      "baseline_us": 10020.93,
+      "triton_us": 8687.07,
+      "status": "completed"
+    },
+    "t3": {
+      "parent": "t1",
+      "file": "t3.cpp",
+      "strategy": "flash_partial work-group is (batch,split) with one sub-group per head; the 64 rope lanes of k_cache are read once from head 0 instead of 16 times",
+      "validation": null,
+      "correctness": "pass",
+      "speedup": 1.16,
+      "baseline_us": 10020.93,
+      "triton_us": 8640.72,
+      "status": "completed"
+    },
+    "t4": {
+      "parent": "t3",
+      "file": "t4.cpp",
+      "strategy": "flash_partial reads K nope and V rows as vec<float,4>, 512 B per sub-group instruction instead of 128 B",
+      "validation": null,
+      "correctness": "pass",
+      "speedup": 1.16,
+      "baseline_us": 10020.93,
+      "triton_us": 8627.39,
+      "status": "completed"
+    },
+    "t5": {
+      "parent": "t4",
+      "file": "t5.cpp",
+      "strategy": "linear walks its weight row two vec4 per iteration into independent accumulators, doubling outstanding loads",
+      "validation": null,
+      "correctness": "pass",
+      "speedup": 1.16,
+      "baseline_us": 10020.93,
+      "triton_us": 8634.91,
+      "status": "completed"
+    }
+  },
+  "best_trial": "t3",
+  "next_id": 6,
+  "baseline_us": [
+    10020.93
+  ]
+}

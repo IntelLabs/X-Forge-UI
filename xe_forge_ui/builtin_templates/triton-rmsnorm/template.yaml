@@ -1,0 +1,10 @@
+name: triton-rmsnorm
+description: RMSNorm over the last dimension in Triton, one program per row.
+dsl: triton
+tags: [norm, reduction]
+kernel_name: "rms_norm"
+params:
+  - {name: NUM_TOKENS, type: int, default: 4096}
+  - {name: HIDDEN, type: int, default: 4096}
+  - {name: eps, type: str, default: "1e-6"}
+  - {name: dtype, type: choice, default: bfloat16, choices: [bfloat16, float16, float32]}

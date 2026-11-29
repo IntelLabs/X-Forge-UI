@@ -1,0 +1,12 @@
+name: cpp-scale-rowsum
+description: >-
+  A CPU kernel: row sums of a scaled matrix, y[i] = scale * sum_j x[i, j], as host C++ built
+  with torch's load_inline and parallelized over rows (X-Forge's examples/cpu/1_Scale_Rowsum).
+  Runs on a CPU target; X-Forge times it on the host and profiles it with perf.
+dsl: cpp
+tags: [reduction, cpu, cpp]
+kernel_name: "scale_rowsum"
+params:
+  - {name: ROWS, type: int, default: 8192}
+  - {name: COLS, type: int, default: 8192}
+  - {name: SCALE, type: str, default: "0.5"}

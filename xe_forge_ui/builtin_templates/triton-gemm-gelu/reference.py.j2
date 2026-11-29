@@ -1,0 +1,4 @@
+{% extends "triton-gemm/reference.py.j2" %}
+{% block ref_epilogue %}
+        C = torch.nn.functional.gelu(C)
+{% endblock %}

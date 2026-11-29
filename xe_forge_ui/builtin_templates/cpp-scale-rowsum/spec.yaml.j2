@@ -1,0 +1,23 @@
+inputs:
+  X:
+    shape: [ROWS, COLS]
+    dtype: float32
+
+inits:
+  - dim: SCALE
+
+default_variant: bench-cpu
+
+ci:
+  - params: [X]
+    dtype: float32
+    dims: {ROWS: 64, COLS: 256, SCALE: {{ SCALE }}}
+    flop: "2*ROWS*COLS"
+    bytes: "4*ROWS*COLS + 4*ROWS"
+
+bench-cpu:
+  - params: [X]
+    dtype: float32
+    dims: {ROWS: {{ ROWS }}, COLS: {{ COLS }}, SCALE: {{ SCALE }}}
+    flop: "2*ROWS*COLS"
+    bytes: "4*ROWS*COLS + 4*ROWS"

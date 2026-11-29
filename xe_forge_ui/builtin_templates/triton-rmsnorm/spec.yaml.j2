@@ -1,0 +1,10 @@
+inputs:
+  X: {shape: [NUM_TOKENS, HIDDEN], dtype: {{ dtype }}}
+inits:
+  - hidden_size: HIDDEN
+  - eps: "{{ eps }}"
+ci:
+  - {params: [X], dtype: {{ dtype }}, dims: {NUM_TOKENS: 83, HIDDEN: 768}, flop: "4*NUM_TOKENS*HIDDEN"}
+bench-xpu:
+  - {params: [X], dtype: {{ dtype }}, dims: {NUM_TOKENS: {{ NUM_TOKENS }}, HIDDEN: {{ HIDDEN }}}, flop: "4*NUM_TOKENS*HIDDEN", bytes: "4*NUM_TOKENS*HIDDEN"}
+default_variant: bench-xpu

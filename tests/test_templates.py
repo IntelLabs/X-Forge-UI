@@ -87,3 +87,11 @@ def test_raw_preserves_cpp_braces():
     assert templates.raw(src).startswith("{% raw %}")
     with pytest.raises(ValueError):
         templates.raw("{% endraw %}")
+
+
+@pytest.mark.parametrize("name", ["triton-rmsnorm", "sycl-rmsnorm"])
+def test_rmsnorm_bytes_follow_the_dtype(settings, name):
+    """One read of X and one write of the output: 2 bytes an element each in bf16/fp16, 4 in fp32."""
+    for dtype, per in (("bfloat16", 4), ("float16", 4), ("float32", 8)):
+        spec = yaml.safe_load(templates.render(name, {"dtype": dtype}, settings)["spec"])
+        assert spec["bench-xpu"][0]["bytes"] == f"{per}*NUM_TOKENS*HIDDEN", dtype

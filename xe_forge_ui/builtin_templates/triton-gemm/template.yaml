@@ -1,0 +1,12 @@
+name: triton-gemm
+description: >-
+  C = A @ B in Triton with an fp32 accumulator. Extend it and override the `epilogue`
+  and `ref_epilogue` blocks to fuse an elementwise op into the GEMM.
+dsl: triton
+tags: [gemm, matmul]
+kernel_name: "gemm"
+params:
+  - {name: M, type: int, default: 4096}
+  - {name: N, type: int, default: 4096}
+  - {name: K, type: int, default: 4096}
+  - {name: dtype, type: choice, default: bfloat16, choices: [bfloat16, float16]}

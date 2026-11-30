@@ -1,0 +1,6 @@
+{"type":"system","subtype":"init","model":"synthetic-test-model","cwd":"/workspace/example","tools":["Read"]}
+{"type":"assistant","message":{"content":[{"type":"text","text":"Inspect the synthetic baseline kernel."},{"type":"tool_use","id":"fixture-read-1","name":"Read","input":{"file_path":"test_kernels/deepseek_decode.cpp"}}]}}
+{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"fixture-read-1","content":[{"type":"text","text":"// synthetic baseline"}],"is_error":false}]}}
+{"type":"system","subtype":"task_started","description":"Evaluate synthetic trial t3"}
+{"type":"system","subtype":"task_notification","status":"completed","summary":"Synthetic trial passed"}
+{"type":"result","subtype":"success","is_error":false,"duration_ms":1000,"num_turns":1,"result":"Synthetic run complete. Best trial: t3; speedup: 1.16."}

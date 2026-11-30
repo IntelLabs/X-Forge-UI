@@ -1,0 +1,22 @@
+import torch
+import torch.nn as nn
+
+
+class Model(nn.Module):
+    def __init__(self, hidden_size, eps={{ eps }}):
+        super().__init__()
+        self.weight = nn.Parameter(torch.ones(hidden_size))
+        self.eps = float(eps)
+
+    def forward(self, X):
+        x = X.float()
+        y = x * torch.rsqrt(x.pow(2).mean(-1, keepdim=True) + self.eps)
+        return (y * self.weight.float()).to(X.dtype)
+
+
+def get_inputs():
+    return [torch.randn({{ NUM_TOKENS }}, {{ HIDDEN }}, dtype=torch.{{ dtype }})]
+
+
+def get_init_inputs():
+    return [{{ HIDDEN }}, {{ eps }}]

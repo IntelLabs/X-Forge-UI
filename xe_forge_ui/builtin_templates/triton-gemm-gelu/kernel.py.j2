@@ -1,0 +1,4 @@
+{% extends "triton-gemm/kernel.py.j2" %}
+{% block epilogue %}
+    acc = 0.5 * acc * (1.0 + tl.erf(acc * 0.7071067811865476))
+{% endblock %}

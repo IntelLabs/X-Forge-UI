@@ -1,0 +1,13 @@
+name: sycl-rmsnorm
+description: >-
+  RMSNorm as a SYCL kernel built with torch's load_inline on the current XPU queue,
+  in the self-contained .cpp layout Xe-Forge's SYCL workspaces use.
+dsl: sycl
+tags: [norm, reduction, sycl]
+kernel_name: "rms_norm"
+params:
+  - {name: NUM_TOKENS, type: int, default: 4096}
+  - {name: HIDDEN, type: int, default: 4096}
+  - {name: eps, type: str, default: "1e-6"}
+  - {name: dtype, type: choice, default: bfloat16, choices: [bfloat16, float16, float32]}
+  - {name: WG, type: choice, default: "256", choices: ["128", "256", "512"], help: "Work-group size"}

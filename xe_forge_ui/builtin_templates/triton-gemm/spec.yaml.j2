@@ -1,0 +1,8 @@
+inputs:
+  A: {shape: [M, K], dtype: {{ dtype }}}
+  B: {shape: [K, N], dtype: {{ dtype }}}
+ci:
+  - {params: [A, B], dtype: {{ dtype }}, dims: {M: 256, N: 256, K: 256}, flop: "2*M*N*K"}
+bench-xpu:
+  - {params: [A, B], dtype: {{ dtype }}, dims: {M: {{ M }}, N: {{ N }}, K: {{ K }}}, flop: "2*M*N*K"}
+default_variant: bench-xpu

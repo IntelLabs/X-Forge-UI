@@ -1,0 +1,7 @@
+inputs:
+  x: {shape: [N, D], dtype: {{ dtype }}}
+ci:
+  - {params: [x], dtype: {{ dtype }}, dims: {N: 128, D: 256}}
+bench-xpu:
+  - {params: [x], dtype: {{ dtype }}, dims: {N: {{ N }}, D: {{ D }}}}
+default_variant: bench-xpu

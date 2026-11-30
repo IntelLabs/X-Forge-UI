@@ -1,0 +1,204 @@
+# The inference frameworks the model page offers, and how to install them into the UI's own
+# directory. Add to or change any of these in ~/.xe_forge_ui/frameworks.yaml, which has the same
+# form and is merged over this file. A key starting with _ is not offered as a framework.
+#
+#   detect:    packages an environment must contain to count as this framework
+#   repos:     kernel repositories it needs; cloned into the UI's repositories directory
+#   env_setup: shell lines for a run ($XF_FRAMEWORK_VENV is the environment)
+#   python:    interpreter that creates the environment
+#   needs:     tools an install requires; without them the page says what to add
+#   install:   shell lines that fill a new, empty environment ($XF_FRAMEWORK_VENV); they run
+#              with `set -e`. Without this, a framework that is absent cannot be chosen.
+#   pinned:    exact versions, written for `uv pip install -r "$XF_PINNED"`: `requires`, and
+#              per extra index the `packages` taken from it and from nowhere else (everything
+#              else comes from PyPI only). Never `--index-strategy unsafe-best-match`: with it
+#              the highest version on any index wins, so a name squatted on PyPI, or a CUDA
+#              build of the same package, can replace the XPU one. `editable`: package -> path.
+#              The versions are the ones that ran here; change them together, and re-test.
+#   source:    URL@REF: Xe-Forge's setup agent builds the environment from this repository
+#              (xe-forge run --framework-source), pinned so every run builds the same
+#   workloads: what it serves, of text, vision and action; text when not given
+#   devices:   what the environment installed here runs on, of xpu, cpu and cuda; all when
+#              not given. X-Forge itself takes any framework name on any device.
+#   env_device: per device kind, variables a run of this framework exports
+#   notes:     what the capture agent cannot discover; each is passed as --framework-note
+
+_xe-forge:
+  label: X-Forge
+  python: python3.12
+  # Not X-Forge's `intel` extra: it pins torch==2.19+xpu, which no index has (the XPU index
+  # ends at 2.15.0, 2026-11-27). 2.14.0+xpu is what X-Forge runs under here.
+  pinned:
+    requires: ["torch==2.14.0+xpu", "triton-xpu==3.8.0"]
+    indexes:
+      pytorch-xpu:
+        url: https://download.pytorch.org/whl/xpu
+        packages: [torch, triton-xpu, pytorch-triton-xpu]
+  install: |
+    "$XF_FRAMEWORK_VENV/bin/pip" install -q uv
+    "$XF_FRAMEWORK_VENV/bin/uv" pip install --python "$XF_FRAMEWORK_VENV/bin/python" -r "$XF_PINNED"
+    cd "$X_FORGE_ROOT"
+    # then X-Forge and its own dependencies, from PyPI only; the torch above satisfies them
+    "$XF_FRAMEWORK_VENV/bin/uv" pip install --python "$XF_FRAMEWORK_VENV/bin/python" -e .
+
+# The prompt text a model run uses unless a file is uploaded. `fetch` runs once, in a scratch
+# directory ($XF_FETCH_DIR), and writes $XF_PROMPT_TMP. Xe-Forge tokenizes the whole text and cuts
+# batch x input_len tokens from its start, wherever lines end.
+_wikitext:
+  label: WikiText-2
+  file: wikitext-2-raw-v1-test@b08601e.txt
+  fetch: |
+    python3 -m venv "$XF_FETCH_DIR/venv"
+    "$XF_FETCH_DIR/venv/bin/pip" install -q "huggingface_hub==1.33.0" "pyarrow==26.0.1"
+    "$XF_FETCH_DIR/venv/bin/python" -c "from huggingface_hub import hf_hub_download as d; import pyarrow.parquet as q, os; open(os.environ['XF_PROMPT_TMP'], 'w').write(''.join(q.read_table(d('wikitext', 'wikitext-2-raw-v1/test-00000-of-00001.parquet', repo_type='dataset', revision='b08601e04326c79dfdd32d625aee71d232d685c3'), columns=['text'])['text'].to_pylist()))"
+
+# Built only when a job finds no libigdml.so.1 and every tool in `needs` is there.
+_metrics-library:
+  label: Metrics Library
+  needs: [git, cmake, make, g++]
+  install: |
+    git init -q "$XF_FRAMEWORK_VENV/src"
+    git -C "$XF_FRAMEWORK_VENV/src" fetch -q --depth 1 https://github.com/intel/metrics-library 1b83c3ae7fc9e8442a1da06b8e8f955c5a9b4d60
+    git -C "$XF_FRAMEWORK_VENV/src" checkout -q FETCH_HEAD
+    cmake -S "$XF_FRAMEWORK_VENV/src" -B "$XF_FRAMEWORK_VENV/build" \
+      -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX="$XF_FRAMEWORK_VENV"
+    cmake --build "$XF_FRAMEWORK_VENV/build" -j"$(nproc)"
+    cmake --install "$XF_FRAMEWORK_VENV/build"
+
+vllm:
+  label: vLLM
+  devices: [xpu]
+  detect: [vllm, vllm_xpu_kernels]
+  repos:
+    vllm: https://github.com/vllm-project/vllm.git
+    vllm-xpu-kernels: https://github.com/vllm-project/vllm-xpu-kernels.git
+  # its torch finds the GPU only with the environment's own libraries first
+  env_setup: export LD_LIBRARY_PATH="$XF_FRAMEWORK_VENV/lib:${LD_LIBRARY_PATH:-}"
+  python: python3.12
+  # vLLM runs on XPU through the vllm-xpu-kernels plugin. These are the versions the B70 runs
+  # used. Unpinned, today's resolve gives vLLM 0.34 (untested here); the XPU nightly index
+  # cannot be used either: its vLLM wants a vllm-xpu-kernels that no index has.
+  pinned:
+    requires: ["vllm==0.33.0", "vllm-xpu-kernels==0.1.16.4", "torch==2.14.0+xpu", "torchvision==0.29.0+xpu",
+               "torchaudio==2.11.0+xpu", "triton-xpu==3.8.0", "transformers==5.20.2", "huggingface_hub==2.4.0"]
+    indexes:
+      pytorch-xpu:
+        url: https://download.pytorch.org/whl/xpu
+        packages: [torch, torchvision, torchaudio, triton-xpu, pytorch-triton-xpu]
+  install: |
+    "$XF_FRAMEWORK_VENV/bin/pip" install -q uv
+    "$XF_FRAMEWORK_VENV/bin/uv" pip install --python "$XF_FRAMEWORK_VENV/bin/python" -r "$XF_PINNED"
+    # A resolver can quietly settle on a CUDA torch; fail here rather than at capture.
+    LD_LIBRARY_PATH="$XF_FRAMEWORK_VENV/lib:${LD_LIBRARY_PATH:-}" "$XF_FRAMEWORK_VENV/bin/python" -c \
+      "import torch, sys, vllm_xpu_kernels; sys.exit(0 if 'xpu' in torch.__version__ else 'not an XPU torch: ' + torch.__version__)"
+
+optimum-intel:
+  label: Optimum Intel (OpenVINO)
+  devices: [cpu, xpu]
+  detect: [optimum_intel, openvino]
+  repos:
+    openvino: https://github.com/openvinotoolkit/openvino.git
+  python: python3.12
+  pinned:  # OpenVINO runs the model; torch only exports it, so the CPU build
+    requires: ["optimum-intel[openvino]==2.2.0", "openvino==2026.4.1", "openvino-tokenizers==2026.4.1.0",
+               "huggingface_hub==1.21.0", "torch==2.15.0+cpu"]
+    indexes:
+      pytorch-cpu:
+        url: https://download.pytorch.org/whl/cpu
+        packages: [torch, torchvision, torchaudio]
+  install: |
+    "$XF_FRAMEWORK_VENV/bin/pip" install -q uv
+    "$XF_FRAMEWORK_VENV/bin/uv" pip install --python "$XF_FRAMEWORK_VENV/bin/python" -r "$XF_PINNED"
+
+# llama.cpp and SGLang's XPU kernels are compiled from source with the oneAPI compilers.
+llama.cpp:
+  label: llama.cpp
+  devices: [xpu]
+  detect: [llama_cpp_python]
+  needs: [icx, icpx, cmake]
+  repos:
+    llama.cpp: https://github.com/ggml-org/llama.cpp.git
+  # ggml-sycl also needs oneMKL and oneDNN, which sit beside the compiler
+  env_setup: |
+    set +u
+    xf_oneapi="$(dirname "$(dirname "${CMPLR_ROOT:-/nonexistent/x}")")"
+    for xf_c in tbb umf mkl dnnl; do [ -f "$xf_oneapi/$xf_c/latest/env/vars.sh" ] && source "$xf_oneapi/$xf_c/latest/env/vars.sh"; done
+    set -u
+  python: python3.12
+  install: |
+    CMAKE_ARGS="-DGGML_SYCL=on -DGGML_SYCL_F16=ON -DCMAKE_C_COMPILER=icx -DCMAKE_CXX_COMPILER=icpx" CMAKE_BUILD_PARALLEL_LEVEL="$(nproc)" "$XF_FRAMEWORK_VENV/bin/pip" install --no-cache-dir -v "llama-cpp-python==0.3.38"
+    "$XF_FRAMEWORK_VENV/bin/pip" install -q "huggingface_hub==1.33.0"
+
+sglang:
+  label: SGLang
+  devices: [xpu]
+  detect: [sglang, sglang_kernel_xpu]
+  needs: [icx, icpx, cmake, git]
+  repos:
+    sglang: https://github.com/sgl-project/sglang
+    sgl-kernel-xpu: https://github.com/sgl-project/sgl-kernel-xpu
+  env_setup: export LD_LIBRARY_PATH="$XF_FRAMEWORK_VENV/lib:${LD_LIBRARY_PATH:-}"
+  python: python3.12
+  # The commits and versions the runs here used; SGLang's main branch pins torch==2.14.1.
+  pinned:
+    requires: ["torch==2.14.1+xpu", "torchvision==0.29.2+xpu", "torchaudio==2.11.0+xpu", "triton-xpu==3.8.0",
+               "huggingface_hub==1.33.0"]
+    editable:
+      sglang: $XF_FRAMEWORK_VENV/src/sglang/python
+    indexes:
+      pytorch-xpu:
+        url: https://download.pytorch.org/whl/xpu
+        packages: [torch, torchvision, torchaudio, triton-xpu, pytorch-triton-xpu]
+  install: |
+    "$XF_FRAMEWORK_VENV/bin/pip" install -q uv
+    xf_src() { git init -q "$XF_FRAMEWORK_VENV/src/$1"; git -C "$XF_FRAMEWORK_VENV/src/$1" fetch -q --depth 1 "$2" "$3"; git -C "$XF_FRAMEWORK_VENV/src/$1" checkout -q FETCH_HEAD; }
+    xf_src sglang https://github.com/sgl-project/sglang 4b9f9043faee0eb8824c47aaaaeee8f29c5af35e
+    xf_src sgl-kernel-xpu https://github.com/sgl-project/sgl-kernel-xpu 829fb5f8b3f4f127e9a8d78c198836dca540f1f5
+    "$XF_FRAMEWORK_VENV/bin/uv" pip install --python "$XF_FRAMEWORK_VENV/bin/python" -r "$XF_PINNED"
+    "$XF_FRAMEWORK_VENV/bin/pip" install -v "$XF_FRAMEWORK_VENV/src/sgl-kernel-xpu"
+    LD_LIBRARY_PATH="$XF_FRAMEWORK_VENV/lib:${LD_LIBRARY_PATH:-}" "$XF_FRAMEWORK_VENV/bin/python" -c "import torch, sys; sys.exit(0 if 'xpu' in torch.__version__ else 'not an XPU torch: ' + torch.__version__)"
+
+# Image and video diffusion models (docs/frameworks/vllm-omni.md): vLLM-Omni over an XPU build
+# of vLLM, built by X-Forge's setup agent from the pinned release. Most kernels are vLLM's.
+vllm-omni:
+  label: vLLM-Omni (image & video)
+  devices: [xpu]
+  source: https://github.com/vllm-project/vllm-omni@v0.34.0
+  workloads: [vision]
+  repos:
+    vllm: https://github.com/vllm-project/vllm.git
+    vllm-xpu-kernels: https://github.com/vllm-project/vllm-xpu-kernels.git
+    vllm-omni: https://github.com/vllm-project/vllm-omni.git
+
+# A robot policy on its own PyTorch code, written for CUDA. There is no install recipe: Xe-Forge's
+# setup agent builds an XPU environment from the pinned release, and the capture and patch agents
+# deal with what does not run on XPU.
+rldx:
+  label: RLDX-1 (robot policy)
+  devices: [xpu]
+  source: https://github.com/RLWRLD/RLDX-1@v1.1.0
+  workloads: [action]
+  notes:
+    - "RLDX-1 runs as its own PyTorch code: RLDXPolicy(model_path, embodiment_tag, device).get_action(observation); RLDX_ATTN_IMPL=sdpa selects an attention that needs no flash-attn"
+    - "RLDX-1-MT-DROID: embodiment tag OXE_DROID (id 27 in the checkpoint's embodiment_id.json); normalisation statistics from its statistics.json"
+    - "OXE_DROID video keys are primary, then wrist, one frame each; the images are given in that order"
+
+# The model's own C++/SYCL inference engine, written for it by X-Forge's patch agent
+# (docs/frameworks/native.md): nothing to install but a Python with torch and transformers for
+# --framework-python. Host kernels on a CPU (cpp), SYCL ones on an Intel GPU.
+native:
+  label: Native engine (X-Forge writes it)
+  workloads: [text]
+  devices: [cpu, xpu]
+  python: python3.12
+  pinned:
+    requires: ["torch==2.14.0+xpu", "triton-xpu==3.8.0", "transformers==5.20.2", "huggingface_hub==2.4.0"]
+    indexes:
+      pytorch-xpu:
+        url: https://download.pytorch.org/whl/xpu
+        packages: [torch, triton-xpu, pytorch-triton-xpu]
+  install: |
+    "$XF_FRAMEWORK_VENV/bin/pip" install -q uv
+    "$XF_FRAMEWORK_VENV/bin/uv" pip install --python "$XF_FRAMEWORK_VENV/bin/python" -r "$XF_PINNED"
+  env_device:
+    xpu: {X_FORGE_TRACE_STEPS: "0"}  # the device trace covers every decode step

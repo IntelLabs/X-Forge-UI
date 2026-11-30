@@ -1,0 +1,38 @@
+[build-system]
+requires = ["setuptools>=77"]  # SPDX `license` (PEP 639)
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "xe-forge-ui"
+version = "0.1.0"
+description = "Web UI for X-Forge: optimize a model or a kernel on an Intel GPU or a CPU, watch runs live, judge the results"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+readme = "README.md"
+requires-python = ">=3.11"
+# Upper bounds: a major release of any of these may change what the UI relies on.
+dependencies = ["fastapi>=0.110,<1", "starlette<2", "uvicorn>=0.29,<1", "pyyaml>=6,<7", "jinja2>=3.1,<4"]
+
+[project.urls]
+Homepage = "https://github.com/IntelLabs/X-Forge-UI"
+X-Forge = "https://github.com/IntelLabs/X-Forge"
+
+[project.optional-dependencies]
+# Starlette's TestClient now wants httpx2; plain httpx is a deprecated fallback it will drop.
+test = ["pytest>=8", "httpx2>=2.16"]
+build = ["build>=1.2"]
+
+[project.scripts]
+xe-forge-ui = "xe_forge_ui.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["xe_forge_ui*"]
+
+[tool.setuptools.package-data]
+xe_forge_ui = ["static/*", "static/**/*", "builtin_templates/**/*", "framework_catalog.yaml", "sizing_catalog.yaml", "mock/assets/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 100

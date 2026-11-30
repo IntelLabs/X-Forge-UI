@@ -1,0 +1,93 @@
+"""RMSNorm in SYCL: one work-group per row, fp32 accumulation, via torch load_inline."""
+
+import torch
+import torch.nn as nn
+from torch.utils.cpp_extension import load_inline
+
+_CPP = r"""
+#include <torch/extension.h>
+at::Tensor rms_norm_forward(at::Tensor x, at::Tensor w, double eps);
+"""
+
+_SYCL = r"""
+{% raw %}
+#include <torch/extension.h>
+#include <c10/xpu/XPUStream.h>
+#include <sycl/sycl.hpp>
+
+namespace {
+constexpr int WG = {% endraw %}{{ WG }}{% raw %};
+
+template <typename T>
+void rms_norm_impl(sycl::queue& q, const T* x, const T* w, T* y, int rows, int H, float eps) {
+  q.submit([&](sycl::handler& h) {
+    sycl::local_accessor<float, 1> part(sycl::range<1>(WG), h);
+    h.parallel_for(sycl::nd_range<1>(sycl::range<1>(size_t(rows) * WG), sycl::range<1>(WG)),
+                   [=](sycl::nd_item<1> it) {
+      const int row = int(it.get_group(0));
+      const int lid = int(it.get_local_id(0));
+      const T* xr = x + size_t(row) * H;
+      float acc = 0.f;
+      for (int i = lid; i < H; i += WG) {
+        float v = float(xr[i]);
+        acc += v * v;
+      }
+      acc = sycl::reduce_over_group(it.get_group(), acc, sycl::plus<float>());
+      const float rstd = sycl::rsqrt(acc / float(H) + eps);
+      T* yr = y + size_t(row) * H;
+      for (int i = lid; i < H; i += WG) yr[i] = T(float(xr[i]) * rstd * float(w[i]));
+    });
+  });
+}
+}  // namespace
+
+at::Tensor rms_norm_forward(at::Tensor x, at::Tensor w, double eps) {
+  auto x2 = x.reshape({-1, x.size(-1)}).contiguous();
+  auto wc = w.to(x.dtype()).contiguous();
+  auto y = at::empty_like(x2);
+  const int rows = int(x2.size(0)), H = int(x2.size(1));
+  sycl::queue& q = c10::xpu::getCurrentXPUStream().queue();
+  if (x.scalar_type() == at::kBFloat16) {
+    using T = sycl::ext::oneapi::bfloat16;
+    rms_norm_impl<T>(q, reinterpret_cast<const T*>(x2.data_ptr()),
+                     reinterpret_cast<const T*>(wc.data_ptr()),
+                     reinterpret_cast<T*>(y.data_ptr()), rows, H, float(eps));
+  } else if (x.scalar_type() == at::kHalf) {
+    using T = sycl::half;
+    rms_norm_impl<T>(q, reinterpret_cast<const T*>(x2.data_ptr()),
+                     reinterpret_cast<const T*>(wc.data_ptr()),
+                     reinterpret_cast<T*>(y.data_ptr()), rows, H, float(eps));
+  } else {
+    rms_norm_impl<float>(q, x2.data_ptr<float>(), wc.data_ptr<float>(), y.data_ptr<float>(),
+                         rows, H, float(eps));
+  }
+  return y.view_as(x);
+}
+{% endraw %}
+"""
+
+_mod = load_inline(
+    name="{{ kernel_name }}_ext",
+    cpp_sources=_CPP,
+    sycl_sources=_SYCL,
+    functions=["rms_norm_forward"],
+    verbose=False,
+)
+
+
+class Model(nn.Module):
+    def __init__(self, hidden_size, eps={{ eps }}):
+        super().__init__()
+        self.weight = nn.Parameter(torch.ones(hidden_size))
+        self.eps = float(eps)
+
+    def forward(self, X):
+        return _mod.rms_norm_forward(X, self.weight, self.eps)
+
+
+def get_inputs():
+    return [torch.randn({{ NUM_TOKENS }}, {{ HIDDEN }}, dtype=torch.{{ dtype }})]
+
+
+def get_init_inputs():
+    return [{{ HIDDEN }}, {{ eps }}]
